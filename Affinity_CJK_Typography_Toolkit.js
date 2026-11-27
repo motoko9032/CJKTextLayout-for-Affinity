@@ -1,5 +1,5 @@
 // Affinity CJK Regex Tracking
-// Version: 0.8.4
+// Version: 0.8.5
 // Apply 250‰ Tracking to CJK/Latin boundaries and -500‰ to punctuation that
 // trails blank space (dot punctuation, closing quotes and brackets) when it is
 // followed by punctuation.
@@ -17,8 +17,9 @@ const { StoryDelta } = require('/storydelta.js');
 const { DocumentCommand } = require('/commands.js');
 const { StoryRange } = require('affinity:story');
 const { NodeChildType, NodeChildrenOnly } = require('/nodes.js');
+const { Dialog, DialogResult } = require('/dialog.js');
 
-const VERSION = '0.8.4';
+const VERSION = '0.8.5';
 
 // 点号：字形在左侧、右侧留有空白，后接标点时压缩这格空白。
 const DOT_PUNCTUATION = '、。，．；：？！';
@@ -62,6 +63,65 @@ function formatTracking(tracking) {
 
 function errorMessage(error) {
   return String(error && error.message ? error.message : error);
+}
+
+function isDialogOk(result) {
+  const okValue = DialogResult && DialogResult.Ok && DialogResult.Ok.value !== undefined
+    ? DialogResult.Ok.value
+    : DialogResult.Ok;
+  const resultValue = result && result.value !== undefined ? result.value : result;
+  return resultValue === okValue;
+}
+
+function confirmExecution({
+  scopeLabel,
+  targets,
+  stats,
+  routed,
+  unmatched,
+  masterInstanceCount,
+  errors,
+}) {
+  const dlg = Dialog.create(`Affinity CJK Regex Tracking ${VERSION}`);
+  const col = dlg.addColumn();
+
+  const scopeGroup = col.addGroup('扫描概览');
+  scopeGroup.addStaticText('处理范围：', scopeLabel);
+  scopeGroup.addStaticText('待写入总数：', `${targets.length} 处字符`);
+
+  const detailGroup = col.addGroup('规则明细');
+  const pendingByRule = new Map();
+  for (const target of targets) {
+    pendingByRule.set(target.ruleName, (pendingByRule.get(target.ruleName) || 0) + 1);
+  }
+  for (const [ruleName, stat] of stats) {
+    const pending = pendingByRule.get(ruleName) || 0;
+    detailGroup.addStaticText(
+      `${ruleName}（${formatTracking(stat.tracking)}）：`,
+      `待调整 ${pending} 处（命中 ${stat.matches}，已是目标值 ${stat.skipped}）`
+    );
+  }
+
+  if (masterInstanceCount || routed || unmatched || errors.length) {
+    const noteGroup = col.addGroup('附加提示');
+    if (masterInstanceCount || routed || unmatched) {
+      noteGroup.addStaticText(
+        '母版路由：',
+        `经母版文本框写入 ${routed} 处，未匹配 ${unmatched} 处`
+      );
+    }
+    if (errors.length) {
+      noteGroup.addStaticText('预扫描异常：', `${errors.length} 项（详情见控制台）`);
+    }
+  }
+
+  const actionGroup = col.addGroup('确认执行');
+  actionGroup.addStaticText(
+    '',
+    '点击「确定」将开始写入 Tracking（完成后可通过 Affinity 撤销恢复）；点击「取消」放弃本次操作。'
+  );
+
+  return isDialogOk(dlg.runModal());
 }
 
 function storyIdentity(story) {
@@ -946,6 +1006,34 @@ function main() {
   }
 
   const { targets, stats, routed, unmatched } = collectRegexTargets(scopes, errors);
+
+  if (!targets.length) {
+    const noChangeReport = [
+      `Affinity CJK Regex Tracking ${VERSION}`,
+      `扫描范围：${scopeLabel}`,
+      '未发现需要调整的字符（所有命中项均已符合目标 Tracking，或无匹配项）。',
+      `处理异常：${errors.length}`,
+      ...errors.map(error => `• ${error}`),
+    ];
+    console.log(noChangeReport.join('\n'));
+    alert('未发现需要调整的字符，无需修改文档。');
+    return;
+  }
+
+  const confirmed = confirmExecution({
+    scopeLabel,
+    targets,
+    stats,
+    routed,
+    unmatched,
+    masterInstanceCount,
+    errors,
+  });
+  if (!confirmed) {
+    console.log(`Affinity CJK Regex Tracking ${VERSION}：用户已取消操作，未修改文档。`);
+    return;
+  }
+
   const spreadCount = applyRegexTargets(doc, targets, errors, stats, originalSpread);
   const report = [
     `Affinity CJK Regex Tracking ${VERSION}`,
