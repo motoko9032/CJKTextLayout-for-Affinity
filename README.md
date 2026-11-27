@@ -1,9 +1,9 @@
 # Affinity CJK Regex Tracking
 
-**Version:** 0.8.5
-**Target:** Affinity by Canva desktop scripting API (SDK 3.3.x)
-**Platform:** macOS / Windows desktop
-**License:** MIT
+- **Version:** 0.8.5
+- **Target:** Affinity by Canva desktop scripting API (SDK 3.3.x)
+- **Platform:** macOS / Windows desktop
+- **License:** MIT
 
 此脚本扫描文本，用正则查找中西文相邻字符和相邻标点，并把命中字符的 `CharacterSpacing`（Tracking）设为对应目标值。
 
