@@ -1,17 +1,11 @@
 # Affinity CJK Regex Tracking
 
-**Version:** 0.8.4
+**Version:** 0.8.5
 **Target:** Affinity by Canva desktop scripting API (SDK 3.3.x)
 **Platform:** macOS / Windows desktop
 **License:** MIT
 
 此脚本扫描文本，用正则查找中西文相邻字符和相邻标点，并把命中字符的 `CharacterSpacing`（Tracking）设为对应目标值。
-
-> **欢迎各位下载、自行改编使用，需要更多功能的话，欢迎给我（motoko9032@gmail.com）发信息**
-> 
-> **ダウンロードや改変・ご利用はご自由にどうぞ！もし追加したい機能などがあれば、お気軽に（motoko9032@gmail.com）までご連絡くださいね**
-> 
-> **Feel free to download, tweak, and use it however you like! If you need more features, just shoot me a message at (motoko9032@gmail.com)**
 
 ## 调整范围
 
@@ -76,7 +70,16 @@ ASCII 字母或数字后接中日韩字符：
 
 标点挤压只作用于右侧留有空白的那一个字符：点号、后引号、后括号。开引号与开括号的空白在左侧，压缩它们只会让后续字形压到自身墨迹上，因此不参与挤压；引号、括号之间互不相邻点号时（如 `“「`、`”）`）也不压缩。省略号、破折号、波浪线不参与挤压。
 
-脚本使用 JavaScript 正则查找匹配字符，再通过 Affinity 格式命令写入 Tracking。不会改写文本；已经是目标值的匹配项会跳过。运行时不弹对话框确认，统计与异常输出到脚本控制台。
+## 对话框确认与执行流程
+
+脚本使用 JavaScript 正则查找匹配字符，再通过 Affinity 格式命令写入 Tracking。不会改写文本；已经是目标值的匹配项会跳过。
+
+在正式写入文档之前，脚本会先执行只读预扫描并弹出模态确认对话框（基于 Affinity `Dialog` API）：
+
+- **无待调整项**：若所有命中字符均已符合目标 Tracking 或未命中任何规则，脚本会直接弹出提示并退出，不修改文档。
+- **存在待调整项**：弹窗展示「扫描范围」「待写入总数」「各规则待调整与已跳过明细」以及母版路由/预扫描异常提示。
+  - 点击 **确定（OK）**：开始执行跨页与母版写入，并在脚本控制台输出完整统计与异常报告。
+  - 点击 **取消（Cancel）**：直接中止运行，不会对文档做任何修改，并在控制台记录取消提示。
 
 Affinity 的 `Story.getLength()` 可能比 `Story.getText()` 读出的字符多一个（通常是末尾的段落标记）。脚本按可读区间处理这个差值，并用二分查找确认读不出的位置之前仍与 Story 坐标对齐，避免范围错位；控制台报告会列出按可读区间处理的文本范围数量。
 
